@@ -1,239 +1,222 @@
-# BQNet: Boosting Query Points Network for 3D Referring Expression Segmentation
+# EvoQ3D: Evolving Feature-and-Anchor Query States for 3D Referring Expression Segmentation
 
-Framework:
+Official project repository for **EvoQ3D**, a query-based framework for 3D
+Referring Expression Segmentation (3D-RES) and generalized 3D Referring
+Expression Segmentation (3D-GRES).
 
-<img src="docs\framework.png"/>
+> **Repository status**
+>
+> The repository has been renamed from `BQNet` to `EvoQ3D`. The current public
+> snapshot retains several legacy identifiers, including the `bqnet/` package
+> and `configs/BQNet_*.yaml` files. They remain valid for this snapshot. The
+> reorganized implementation and analysis utilities used by the paper will be
+> uploaded in a subsequent update.
 
-## Introduction
-3D Referring Expression Segmentation (3D-RES) localizes and segments objects within 3D point clouds based on natural language descriptions. A critical challenge lies in the quality of query point features, as they directly interact with scene features to generate segmentation masks. Despite recent progress, existing methods suffer from three key limitations: inadequate progressive fusion of multimodal features, insufficient modeling of explicit spatial relations, and uneven learning difficulties among query points due to varying scene complexities. To overcome these limitations, we introduce Boosting Query points Network (BQNet). BQNet iteratively optimizes query point features using three core modules: the Progressive Multimodal Knowledge Learning (PMKL) module, which progressively fuses multimodal knowledge; the Dual Factor Attention Block (DFB) for explicitly modeling feature relationships and spatial context; and the Foreground-Background Hard Query point Learning (FBHQL) module, which optimizes challenging query points through adaptive difficulty perception mechanism. Comprehensive experiments demonstrate BQNet's superiority over state-of-the-art by 1.3 and 3.0 points in Acc@0.5 metrics on the 3D-RES and 3D-GRES tasks, respectively.
+## Overview
+
+EvoQ3D treats decoding as the joint evolution of a query feature state and a
+3D spatial anchor. It contains three main operations:
+
+- **Progressive Multimodal Knowledge Learning (PMKL)** progressively aligns
+  text, point-cloud, and multi-view image evidence before grounding each query.
+- **Dual Factor Block (DFB)** modulates query interaction using learned feature
+  affinity and anchor geometry, while updating query anchors across decoder
+  layers.
+- **Bidirectional Hard Query Point Mining (BHQM)** emphasizes difficult
+  foreground-background query pairs during training and introduces no
+  additional inference cost.
+
+EvoQ3D reaches the following overall results:
+
+| Benchmark | Task | Acc@0.25 | Acc@0.5 | mIoU |
+| --- | --- | ---: | ---: | ---: |
+| ScanRefer | 3D-RES | 61.4 | 56.2 | 50.9 |
+| Multi3DRefer | 3D-GRES | 71.6 | 53.0 | 53.2 |
+
+## Framework
+
+![EvoQ3D framework](docs/framework.png)
 
 ## Installation
 
-Requirements
+The current public snapshot was developed with:
 
-- Python 3.7 or higher
-- Pytorch 1.12
-- CUDA 11.3 or higher
+- Python 3.8
+- PyTorch 1.12.1
+- CUDA 11.3
 
-The following installation suppose `python=3.8` `pytorch=1.12.1` and `cuda=11.3`.
-- Create a conda virtual environment
+Create the environment:
 
-  ```
-  conda create -n BQNet python=3.8
-  conda activate BQNet
-  ```
+```bash
+conda create -n EvoQ3D python=3.8
+conda activate EvoQ3D
+```
 
-- Clone this repository
+Clone the repository:
 
-- If you have not cmake
-  ```
-  #cmake
-  wget https://github.com/Kitware/CMake/releases/download/v3.29.1/cmake-3.29.1.tar.gz
-  tar -xzvf cmake-3.29.1.tar.gz
-  cd cmake-3.29.1
+```bash
+git clone https://github.com/songchuanle-1/EvoQ3D.git
+cd EvoQ3D
+```
 
-  ./bootstrap --prefix=$HOME/local --parallel=8
+Install PyTorch and the Python dependencies:
 
-  make -j8
+```bash
+pip install spconv-cu113
+pip install https://data.pyg.org/whl/torch-1.12.0%2Bcu113/torch_scatter-2.0.9-cp38-cp38-linux_x86_64.whl
+pip install -r requirements.txt
+```
 
-  make install
+Install the project and pointgroup operations:
 
-  vim ~/.bashrc
+```bash
+sudo apt-get install libsparsehash-dev
+python setup.py develop
+cd bqnet/lib
+python setup.py develop
+cd ../..
+```
 
-  export LOCAL_PATH="$HOME/local/bin"
-  export PATH="$LOCAL_PATH:$PATH"
+The `bqnet` package name above is retained for compatibility with the current
+public snapshot.
 
-  source ~/.bashrc
+### Segmentator
 
-  cmake --version
-  ```
+Install [segmentator](https://github.com/Karbo123/segmentator), then compile its
+C++ extension:
 
-- Install the dependencies
+```bash
+cd segmentator/csrc
+mkdir -p build && cd build
+cmake .. \
+  -DCMAKE_PREFIX_PATH="$(python -c 'import torch; print(torch.utils.cmake_prefix_path)')" \
+  -DPYTHON_INCLUDE_DIR="$(python -c 'from distutils.sysconfig import get_python_inc; print(get_python_inc())')" \
+  -DPYTHON_LIBRARY="$(python -c 'import distutils.sysconfig as sysconfig; print(sysconfig.get_config_var("LIBDIR"))')" \
+  -DCMAKE_INSTALL_PREFIX="$(python -c 'from distutils.sysconfig import get_python_lib; print(get_python_lib())')"
+make && make install
+```
 
-  Install [Pytorch 1.12.1](https://pytorch.org/)
+When system-wide `sparsehash` installation is unavailable, it can be installed
+under the user directory:
 
-  ```
-  pip install spconv-cu113
-  pip install https://data.pyg.org/whl/torch-1.12.0%2Bcu113/torch_scatter-2.0.9-cp38-cp38-linux_x86_64.whl # please check the versions in the website
-  pip install -r requirements.txt
-  ```
+```bash
+wget https://github.com/sparsehash/sparsehash/archive/refs/tags/sparsehash-2.0.4.tar.gz
+tar -xzf sparsehash-2.0.4.tar.gz
+cd sparsehash-sparsehash-2.0.4
+./configure --prefix="$HOME/.local"
+make
+make install
+export CPLUS_INCLUDE_PATH="$HOME/.local/include:$CPLUS_INCLUDE_PATH"
+export LIBRARY_PATH="$HOME/.local/lib:$LIBRARY_PATH"
+```
 
-  Install segmentator from this [repo](https://github.com/Karbo123/segmentator) (download this repo).
-  ```
-  cd segmentator/csrc && mkdir build && cd build
+### PointNet++ and PyTorch3D
 
-  cmake .. \
-  -DCMAKE_PREFIX_PATH=`python -c 'import torch;print(torch.utils.cmake_prefix_path)'` \
-  -DPYTHON_INCLUDE_DIR=$(python -c "from distutils.sysconfig import get_python_inc; print(get_python_inc())")  \
-  -DPYTHON_LIBRARY=$(python -c "import distutils.sysconfig as sysconfig; print(sysconfig.get_config_var('LIBDIR'))") \
-  -DCMAKE_INSTALL_PREFIX=`python -c 'from distutils.sysconfig import get_python_lib; print(get_python_lib())'` 
+```bash
+cd pointnet2
+python setup.py install --user
+cd ..
+```
 
-  make && make install # after install, please do not delete this folder (as we only create a symbolic link)
+Install PyTorch3D from a compatible wheel or from source:
 
-  cd ../../../
-  ```
+```bash
+git clone https://github.com/facebookresearch/pytorch3d.git
+cd pytorch3d
+pip install -e .
+cd ..
+```
 
-- Setup, Install BQNet and pointgroup_ops.
+Install the language parser:
 
-  ```
-  sudo apt-get install libsparsehash-dev
-  python setup.py develop
-  cd bqnet/lib/
-  python setup.py develop
-  cd ../../
-  ```
-
-- If you do not have permission for the following command "sudo apt-get install libsparsehash-dev"
-
-    ```
-    wget https://github.com/sparsehash/sparsehash/archive/refs/tags/sparsehash-2.0.4.tar.gz
-    tar -xvzf sparsehash-2.0.4.tar.gz
-    cd sparsehash-sparsehash-2.0.4
-
-    ./configure --prefix=$HOME/.local 
-
-    make        
-    make install 
-
-    echo 'export CPLUS_INCLUDE_PATH="$HOME/.local/include:$CPLUS_INCLUDE_PATH"' >> ~/.bashrc
-    echo 'export LIBRARY_PATH="$HOME/.local/lib:$LIBRARY_PATH"' >> ~/.bashrc
-    source ~/.bashrc
-
-    ls ~/.local/include/sparsehash 
-    ```
-
-- Compile pointnet++
-  ```
-  cd pointnet2
-  python setup.py install --user
-  cd ..
-  ```
-- Install Pytorch3D. You can try 'pip install pytorch3d'. If it doesn't work, you can install it from source:
-  ```
-  git clone git@github.com:facebookresearch/pytorch3d.git
-  cd pytorch3d && pip install -e .
-  ```
-
-- Install Spcay
-  ```
-  pip install spacy==3.7.5
-  pip install pydantic==2.10.6
-  ```
-- Install [en_core_web_sm-3.7.1.tar.gz]()
-  ```
-  download it
-
-  pip intall en_core_web_sm-3.7.1.tar.gz
-  ```
+```bash
+pip install spacy==3.7.5 pydantic==2.10.6
+pip install /path/to/en_core_web_sm-3.7.1.tar.gz
+```
 
 ## Data Preparation
 
-## [ALL Data](https://pan.baidu.com/s/17QjG11xik8WsTS-u20202w?pwd=yayh)
+Download the ScanNet v2 scans and prepare the point-cloud data following the
+scripts under `data/scannetv2`. The expected high-level structure is:
 
-### ScanNet v2 dataset
-
-Download the [ScanNet](http://www.scan-net.org/) v2 dataset.
-
-Put the downloaded `scans` folder as follows. You need to download the ['.aggregation.json', '.sens', '.txt', '_vh_clean_2.0.010000.segs.json', '_vh_clean_2.ply', '_vh_clean_2.labels.ply', '_vh_clean.aggregation.json'] files. (Please note ! ! ! This will take up nearly 1TB of storage space ! ! ! If you do not have enough hard drive capacity, you can skip downloading the '.sens' files and the 2D feature extraction step, and directly download the processed 2D features.)
-
-```
-IPDN
-├── data
-│   ├── scannetv2
-│   │   ├── scans
-```
-
-Split and preprocess point cloud data (Note! If you have not downloaded the '.sens' files, please comment out the corresponding sections in the script before running it.)
-
-```
-cd data/scannetv2
-bash prepare_data.sh
+```text
+EvoQ3D/
+└── data/
+    ├── scannetv2/
+    │   ├── scans/
+    │   ├── train/
+    │   ├── val/
+    │   └── processed/
+    ├── scanrefer/
+    │   ├── ScanRefer_train_new.json
+    │   └── ScanRefer_val_new.json
+    └── multi3drefer/
+        ├── multi3drefer_train.json
+        └── multi3drefer_val.json
 ```
 
-The script data into train/val folder and preprocess the data. After running the script the scannet dataset structure should look like below.
+Dataset and preprocessed-feature downloads:
 
-```
-MDIN
-├── data
-│   ├── scannetv2
-│   │   ├── scans
-│   │   ├── train
-│   │   ├── val
-│   │   ├── processed (if you process '.sen' file)
-```
+- [All prepared data](https://pan.baidu.com/s/17QjG11xik8WsTS-u20202w?pwd=yayh)
+- [ScanRefer annotations](https://pan.baidu.com/s/1dayGht2PFqz8kx--Q2cZhA?pwd=n9s4)
+- [Multi3DRefer annotations](https://pan.baidu.com/s/19nwg8175aSODXiqT7VAxrg?pwd=caf5)
+- [Preprocessed CLIP features](https://pan.baidu.com/s/11eeMZEeS0t7LZIeBDD_k1g?pwd=c8ct)
 
-Obtain image features using CLIP and project them to point. (Please modify the output of the original CLIP's visual encoder to obtain 'tokens'. See line 79 in image2point_clip.py for more imformation.)
-
-If you haven't processed the '.sen' files or find this step too time-consuming, you can download our preprocessed features and unzip them into the 'clip-feat' folder. Click [here](https://pan.baidu.com/s/11eeMZEeS0t7LZIeBDD_k1g?pwd=c8ct) to download.
-```
-cd ..
-python image2point_clip.py
-```
-
-### ScanRefer dataset
-Download [scanrefer](https://pan.baidu.com/s/1dayGht2PFqz8kx--Q2cZhA?pwd=n9s4) annotations following the instructions.
-
-Put the downloaded `scanrefer` folder as follows.
-```
-BQNet
-├── data
-│   ├── scanrefer
-│   │   ├── ScanRefer_train_new.json
-│   │   ├── ScanRefer_val_new.json
-```
-
-### multi3drefer dataset
-Downloading the [multi3drefer](https://pan.baidu.com/s/19nwg8175aSODXiqT7VAxrg?pwd=caf5) annotations. 
-Put the downloaded `multi3drefer` folder as follows.
-```
-MDIN
-├── data
-│   ├── multi3drefer
-│   │   ├── multi3drefer_train.json
-│   │   ├── multi3drefer_val.json
-```
+The full release will include the image-to-point CLIP preprocessing utility
+used to generate the 2D features.
 
 ## Pretrained Backbone
 
-Download [SPFormer](https://pan.baidu.com/s/1it4h_M-9eIMXAsC2rSn7Dw?pwd=yy3x) pretrained model and move it to data folder.
-
+Download the
+[SPFormer pretrained backbone](https://pan.baidu.com/s/1it4h_M-9eIMXAsC2rSn7Dw?pwd=yy3x)
+and update the `pretrain` path in the selected configuration.
 
 ## Training
-For 3D-GRES:
-```
+
+The current snapshot uses legacy configuration filenames:
+
+```bash
+# 3D-RES on ScanRefer
+python tools/train.py configs/BQNet_res.yaml --gpu_id 0
+
+# 3D-GRES on Multi3DRefer
 python tools/train.py configs/BQNet_gres.yaml --gpu_id 0
 ```
-For 3D-RES:
-```
-python tools/train.py configs/BQNet_res.yaml --gpu_id 0
-```
 
-## Inference
-For 3D-GRES:
-```
-python tools/train.py configs/BQNet_gres.yaml --checkpoint best_gres.pth --gpu_id 0
-```
-For 3D-RES:
-```
-python tools/train.py configs/BQNet_res.yaml --checkpoint best_res.pth --gpu_id 0
+## Evaluation
+
+```bash
+# 3D-RES
+python tools/train.py configs/BQNet_res.yaml \
+  --checkpoint /path/to/best_res.pth --gpu_id 0
+
+# 3D-GRES
+python tools/train.py configs/BQNet_gres.yaml \
+  --checkpoint /path/to/best_gres.pth --gpu_id 0
 ```
 
-<!-- ## Citation
+## Model Weights
 
-If you find this work useful in your research, please cite:
+| Benchmark | Task | Model |
+| --- | --- | --- |
+| ScanRefer | 3D-RES | [Download](https://pan.baidu.com/s/1kRfm6s_aEmHU7cycf1uCTw?pwd=6hkb) |
+| Multi3DRefer | 3D-GRES | [Download](https://pan.baidu.com/s/1u2sUramI2KyUvI-Io6FcKQ?pwd=tqc2) |
 
-```
+## Citation
 
-``` -->
+The BibTeX entry will be added after the paper is publicly available.
 
-## Models
-Download pretrain models and move it to checkpoints.
-|Benchmark | Task  | mIoU | Acc@0.25 | Acc@0.5 | Model |
-|:---:|:---:|:---:|:---:|:---:|:---:|
-| Multi3DRes | 3D-GRES | 53.2 | 71.6 | 53.0 | [Model](https://pan.baidu.com/s/1u2sUramI2KyUvI-Io6FcKQ?pwd=tqc2) |
-| ScanRefer   | 3D-RES | 50.9 | 61.4 | 56.2 | [Model](https://pan.baidu.com/s/1kRfm6s_aEmHU7cycf1uCTw?pwd=6hkb) |
+## Acknowledgements
 
-## Ancknowledgement
-
-Sincerely thanks for [MDIN](https://github.com/sosppxo/MDIN), [MaskClustering](https://github.com/PKU-EPIC/MaskClustering), [ReLA](https://github.com/henghuiding/ReLA), [M3DRef-CLIP](https://github.com/3dlg-hcvc/M3DRef-CLIP), [EDA](https://github.com/yanmin-wu/EDA), [SceneGraphParser](https://github.com/vacancy/SceneGraphParser), [SoftGroup](https://github.com/thangvubk/SoftGroup), [SSTNet](https://github.com/Gorilla-Lab-SCUT/SSTNet), [SPFormer](https://github.com/sunjiahao1999/SPFormer) and  [IPDN](https://github.com/80chen86/IPDN) repos. This repo is build upon them.
-
+This project builds on ideas and code from
+[MDIN](https://github.com/sosppxo/MDIN),
+[MaskClustering](https://github.com/PKU-EPIC/MaskClustering),
+[ReLA](https://github.com/henghuiding/ReLA),
+[M3DRef-CLIP](https://github.com/3dlg-hcvc/M3DRef-CLIP),
+[EDA](https://github.com/yanmin-wu/EDA),
+[SceneGraphParser](https://github.com/vacancy/SceneGraphParser),
+[SoftGroup](https://github.com/thangvubk/SoftGroup),
+[SSTNet](https://github.com/Gorilla-Lab-SCUT/SSTNet),
+[SPFormer](https://github.com/sunjiahao1999/SPFormer), and
+[IPDN](https://github.com/80chen86/IPDN). We thank the authors for making their
+work publicly available.
