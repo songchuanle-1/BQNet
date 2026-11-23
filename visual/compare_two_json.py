@@ -5,11 +5,11 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser('compare_two_json')
 
-    parser.add_argument('--result_root_folder', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results', help='root path of gt and pred results')
-    parser.add_argument('--compare_json_name_A', type=str, default='BQNet.json', help='json path 1')
+    parser.add_argument('--result_root_folder', type=str, default='results', help='root path of gt and pred results')
+    parser.add_argument('--compare_json_name_A', type=str, default='EvoQ3D.json', help='json path 1')
     parser.add_argument('--compare_json_name_B', type=str, default='IPDN.json', help='json path 2')
 
-    parser.add_argument('--scanrefer_val_kv', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results/scanrefer_val_kv.json')
+    parser.add_argument('--scanrefer_val_kv', type=str, help='defaults to scanrefer_val_kv.json under the results directory')
 
     parser.add_argument('--thre', type=int, default=0, help='thre')
 
@@ -22,7 +22,7 @@ if __name__ == '__main__':
         j1 = json.load(f1)
     with open(json_path2, 'r') as f2:
         j2 = json.load(f2)
-    with open(args.scanrefer_val_kv, 'r') as f3:
+    with open(args.scanrefer_val_kv or os.path.join(args.result_root_folder, 'scanrefer_val_kv.json'), 'r') as f3:
         kv = json.load(f3)
 
 

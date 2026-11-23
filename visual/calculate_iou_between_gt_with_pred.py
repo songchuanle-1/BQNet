@@ -19,8 +19,8 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser('calculate_iou_between_gt_with_pred')
 
-    parser.add_argument('--result_root_folder', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results', help='root path of gt and pred results')
-    parser.add_argument('--save_json_name', type=str, default='BQNet.json', help='json path')
+    parser.add_argument('--result_root_folder', type=str, default='results', help='root path of gt and pred results')
+    parser.add_argument('--save_json_name', type=str, default='EvoQ3D.json', help='json path')
 
     args = parser.parse_args()
 

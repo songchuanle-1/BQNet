@@ -5,8 +5,8 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser('proceess_scanrefer')
 
-    parser.add_argument('--json_path', type=str, default='/sdc1/songcl/IPDN/data/scanrefer/ScanRefer_val_new.json')
-    parser.add_argument('--save_json_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results/scanrefer_val_kv.json')
+    parser.add_argument('--json_path', type=str, default='data/ScanRefer/ScanRefer_val_new.json')
+    parser.add_argument('--save_json_path', type=str, default='results/scanrefer_val_kv.json')
 
 
     args = parser.parse_args()
@@ -23,6 +23,7 @@ if __name__ == '__main__':
         description = jj['description']
         save_json[strr] = description
 
+    os.makedirs(os.path.dirname(args.save_json_path) or '.', exist_ok=True)
     with open(args.save_json_path, 'w') as f:
         json.dump(save_json, f, indent= 4)
 

@@ -4,10 +4,11 @@ import os.path as osp
 import torch
 from tqdm import tqdm
 import numpy as np
-from bqnet.dataset import build_dataloader, build_dataset
-from bqnet import BQNet
-from bqnet.utils.mask_encoder import rle_decode, rle_encode
-from bqnet.utils import get_root_logger_val, save_pred_instances
+from evoq3d import EvoQ3D
+from evoq3d.config import resolve_config_path
+from evoq3d.dataset import build_dataloader, build_dataset
+from evoq3d.utils.mask_encoder import rle_decode, rle_encode
+from evoq3d.utils import get_root_logger_val, save_pred_instances
 import json
 # torch.cuda.set_device(1)
 def get_mask(spmask, superpoint):
@@ -58,7 +59,7 @@ def decode_stimulus_string(s):
 
 
 def get_args():
-    parser = argparse.ArgumentParser('SoftGroup')
+    parser = argparse.ArgumentParser(description='Evaluate EvoQ3D')
     parser.add_argument('config', type=str, help='path to config file')
     parser.add_argument('--checkpoint', type=str, help='path to checkpoint')
     parser.add_argument('--filename', type=str, default='best.pth', help='path to checkpoint')
@@ -72,12 +73,13 @@ def main():
     args = get_args()
     gorilla.set_cuda_visible_devices(gpu_ids=args.gpu_ids, num_gpu=args.num_gpus)
 
+    args.config = resolve_config_path(args.config)
     cfg = gorilla.Config.fromfile(args.config)
     # args.checkpoint=os.path.join(cfg.work_dir, osp.splitext(osp.basename(args.config))[0], args.filename)
     gorilla.set_random_seed(cfg.test.seed)
     logger = get_root_logger_val(log_file=args.checkpoint.replace('.pth', '_scanrefer.log'))
 
-    model = BQNet(**cfg.model).cuda()
+    model = EvoQ3D(**cfg.model).cuda()
     logger.info(f'Load state dict from {args.checkpoint}')
     meta = gorilla.load_checkpoint(model, args.checkpoint, strict=False)
     res = meta.get('meta')

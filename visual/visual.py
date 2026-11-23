@@ -121,12 +121,12 @@ def rle_decode(rle_dict):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser('proceess_scanrefer')
-    parser.add_argument('--compare_json_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results/BQNet_IPDN.json')
-    parser.add_argument('--pc_root_path', type=str, default='/sdc1/songcl/IPDN/data/scannetv2/val')
-    parser.add_argument('--gt_pmask_root_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results/gt_pmasks')
-    parser.add_argument('--pre1_pmask_root_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/BQNet/BQNet_res/20250626_230823/results/pred_pmasks')
-    parser.add_argument('--pre2_pmask_root_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/IPDN_checkpoints/model/results/pred_pmasks')
-    parser.add_argument('--save_img_path', type=str, default='/sdc1/songcl/IPDN/code/IPDN/IPDN_checkpoints/model/results/compare_img')
+    parser.add_argument('--compare_json_path', type=str, default='results/EvoQ3D_IPDN.json')
+    parser.add_argument('--pc_root_path', type=str, default='data/scannetv2/val')
+    parser.add_argument('--gt_pmask_root_path', type=str, default='results/gt_pmasks')
+    parser.add_argument('--pre1_pmask_root_path', type=str, default='results/pred_pmasks')
+    parser.add_argument('--pre2_pmask_root_path', type=str, default='results/IPDN/pred_pmasks')
+    parser.add_argument('--save_img_path', type=str, default='results/compare_img')
     args = parser.parse_args()
 
     with open(args.compare_json_path, 'r') as f:
@@ -136,7 +136,8 @@ if __name__ == '__main__':
     for id in kv.keys():
         if id!="scene0671_00_[8]_26":continue
         # scene0663_00_[6]_73
-        if kv[id]['BQNet']<kv[id]['IPDN']+0.5:continue
+        model_key = 'EvoQ3D' if 'EvoQ3D' in kv[id] else 'BQNet'
+        if kv[id][model_key]<kv[id]['IPDN']+0.5:continue
         print(f"\n处理点云 {id}")
         scene_names = id.split('_')
         pc_path = os.path.join(args.pc_root_path, scene_names[0] + '_' + scene_names[1] + '_vh_clean_2.ply')

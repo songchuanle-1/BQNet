@@ -15,11 +15,11 @@ pairs.
 
 ## Highlights
 
-- **Progressive Multimodal Knowledge Learning (PMKL)** progressively aligns
-  text, point-cloud, and multi-view image features before query grounding.
-- **Dual Factor Block (DFB)** combines learned feature affinity with
+- **Progressive Multimodal Alignment and Grounding (PMAG)** aligns the scene
+  and text streams, then uses them to ground and refine the queries.
+- **Dual-Factor Block (DFB)** combines learned feature affinity with
   anchor-distance modulation and updates query anchors across layers.
-- **Bidirectional Hard Query Point Mining (BHQM)** emphasizes difficult
+- **Bidirectional Hard Query Mining (BHQM)** emphasizes difficult
   foreground-background query pairs during training without adding inference
   cost.
 - A unified decoder supports conventional single-target 3D-RES and generalized
@@ -32,13 +32,21 @@ pairs.
 | ScanRefer | 3D-RES | 61.4 | 56.2 | 50.9 |
 | Multi3DRefer | 3D-GRES | 71.6 | 53.0 | 53.2 |
 
-## Repository Status
+## Paper to code
 
-The repository was previously named `BQNet`. The current public snapshot still
-uses the legacy `bqnet/` package and `configs/BQNet_*.yaml` configuration names.
-These names remain valid for the commands below. The reorganized paper
-implementation, preprocessing utilities, and analysis scripts will be added in
-a subsequent code release.
+| Paper name | Implementation | Used in |
+| --- | --- | --- |
+| EvoQ3D | [`evoq3d.model.evoq3d.EvoQ3D`](evoq3d/model/evoq3d.py) (also `from evoq3d import EvoQ3D`) | Training and inference |
+| PMAG | [`EvoQ3DDecoder.forward_pmag`](evoq3d/model/dec.py) | Each decoder layer |
+| DFB | [`EvoQ3DDecoder.forward_dfb` and `dfb_geometry_gate`](evoq3d/model/dec.py) | Each decoder layer |
+| BHQM | [`BHQM`](evoq3d/model/bhqm.py), called by the [criterion](evoq3d/model/loss.py) | Training only, final and auxiliary predictions |
+
+The public package was formerly named `bqnet`. The model's parameter and buffer
+keys (including `dec.scg.*` and `dec.offset.*`) retain their original names for
+state-dict checkpoints. `from bqnet import BQNet` remains an alias for `EvoQ3D`.
+The training and evaluation commands also accept the two old bundled config
+filenames. The training log now calls the mining term `bhqm_loss` rather than
+`triple_loss`.
 
 ## Installation
 
@@ -72,7 +80,7 @@ Install EvoQ3D and the pointgroup operations:
 sudo apt-get install libsparsehash-dev
 python setup.py develop
 
-cd bqnet/lib
+cd evoq3d/lib
 python setup.py develop
 cd ../..
 ```
@@ -144,7 +152,10 @@ EvoQ3D/
     │   ├── train/
     │   ├── val/
     │   └── processed/
-    ├── scanrefer/
+    ├── roberta-base/
+    ├── clip_feat/
+    ├── scanrefer/            # scene-graph cache (lowercase on Linux)
+    ├── ScanRefer/
     │   ├── ScanRefer_train_new.json
     │   └── ScanRefer_val_new.json
     └── multi3drefer/
@@ -167,23 +178,27 @@ and set the `pretrain` field in the configuration to the downloaded checkpoint.
 
 ## Training
 
+Run from the repository root. The configs use `./data` for input and `./outputs`
+for new runs; change those paths to use an existing dataset or output directory.
+The rename preserves the previous public templates' training hyperparameters.
+
 ```bash
 # ScanRefer / 3D-RES
-python tools/train.py configs/BQNet_res.yaml --gpu_id 0
+python tools/train.py configs/EvoQ3D_res.yaml --gpu_ids 0
 
 # Multi3DRefer / 3D-GRES
-python tools/train.py configs/BQNet_gres.yaml --gpu_id 0
+python tools/train.py configs/EvoQ3D_gres.yaml --gpu_ids 0
 ```
 
 ## Evaluation
 
 ```bash
 # ScanRefer / 3D-RES
-python tools/test.py configs/BQNet_res.yaml \
+python tools/test.py configs/EvoQ3D_res.yaml \
   --checkpoint /path/to/best_res.pth --gpu_ids 0
 
 # Multi3DRefer / 3D-GRES
-python tools/test.py configs/BQNet_gres.yaml \
+python tools/test.py configs/EvoQ3D_gres.yaml \
   --checkpoint /path/to/best_gres.pth --gpu_ids 0
 ```
 

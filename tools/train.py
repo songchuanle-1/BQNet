@@ -10,9 +10,10 @@ import numpy as np
 from tensorboardX import SummaryWriter
 from tqdm import tqdm
 
-from bqnet.dataset import build_dataloader, build_dataset
-from bqnet import BQNet
-from bqnet.utils import AverageMeter, get_root_logger
+from evoq3d import EvoQ3D
+from evoq3d.config import resolve_config_path
+from evoq3d.dataset import build_dataloader, build_dataset
+from evoq3d.utils import AverageMeter, get_root_logger
 
 import torch.multiprocessing as mp
 mp.set_sharing_strategy('file_system')  # 使用文件系统替代共享内存
@@ -47,7 +48,7 @@ def _print_results_acc(iou_25, iou_50, logger):
     print(line_2_str)
     print(f"{'=' * 100}")
 def get_args():
-    parser = argparse.ArgumentParser('SPFormer')
+    parser = argparse.ArgumentParser(description='Train EvoQ3D')
     parser.add_argument('config', type=str, help='path to config file')
     parser.add_argument('--resume', type=str, help='path to resume from')
     # parser.add_argument('--work_dir', type=str, help='working directory')
@@ -282,6 +283,7 @@ def eval(epoch, best_iou, model, dataloader, cfg, logger, writer, save_ckp=False
 
 def main(args):
     #os.environ['CUDA_LAUNCH_BLOCKING'] = '1'
+    args.config = resolve_config_path(args.config)
     cfg = gorilla.Config.fromfile(args.config)
     cfg.dist = args.dist
 
@@ -306,7 +308,7 @@ def main(args):
     gorilla.set_random_seed(cfg.train.seed)
 
     # model
-    model = BQNet(**cfg.model).cuda()
+    model = EvoQ3D(**cfg.model).cuda()
         # optimizer and scheduler
     optimizer = gorilla.build_optimizer(model, cfg.optimizer)
     lr_scheduler = gorilla.build_lr_scheduler(optimizer, cfg.lr_scheduler)
